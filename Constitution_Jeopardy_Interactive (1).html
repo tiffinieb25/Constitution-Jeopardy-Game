@@ -1,0 +1,351 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Jeopardy - Constitution & Bill of Rights (Teacher Host)</title>
+<style>
+  :root{
+    --bg:#0b2545; --red:#b32121; --white:#ffffff; --accent:#f1f5f9;
+    --tile:#123a6d; --tile-used:#27486b;
+  }
+  body{font-family:Inter,Arial,Helvetica,sans-serif; margin:0; background:linear-gradient(180deg,#071430 0%, #0b2545 100%); color:var(--white);}
+  header{padding:22px; display:flex; align-items:center; justify-content:space-between; gap:12px;}
+  h1{margin:0; font-size:20px;}
+  .container{max-width:1100px; margin:0 auto; padding:0 18px 60px;}
+  .board{display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:18px;}
+  .category{background:var(--red); padding:10px; border-radius:8px; text-align:center; font-weight:700;}
+  .tile{background:var(--tile); padding:22px; border-radius:8px; text-align:center; font-size:20px; font-weight:800; cursor:pointer; user-select:none; box-shadow:inset 0 -6px 0 rgba(0,0,0,0.12);}
+  .tile.used{background:var(--tile-used); opacity:0.6; cursor:default;}
+  .controls{display:flex; gap:8px; align-items:center;}
+  button.btn{background:var(--accent); color:#012; border:0; padding:8px 12px; border-radius:6px; cursor:pointer; font-weight:700;}
+  .score{background:rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; font-weight:700;}
+  .panel{margin-top:22px; background:rgba(255,255,255,0.03); padding:18px; border-radius:10px; min-height:140px;}
+  .question{font-size:20px; margin:10px 0;}
+  .answer{font-size:18px; margin:10px 0; color:#fff;}
+  .hidden{filter:blur(2px);}
+  .actions{display:flex; gap:8px; margin-top:12px;}
+  .correct{background:#1a8a2a; color:white;} .wrong{background:#b22222; color:white;}
+  footer{margin-top:18px; text-align:center; color:rgba(255,255,255,0.6); font-size:13px;}
+  .top-row{display:flex; gap:12px; align-items:center;}
+  .bonus-badge{background:#ffd700;color:#012;padding:6px 8px;border-radius:8px;font-weight:800;}
+  .small{font-size:13px;color:rgba(255,255,255,0.8);}
+  @media(max-width:900px){ .board{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Jeopardy — Constitution & Bill of Rights (Teacher Host)</h1>
+    <div class="small">5 categories • 5 questions each (100–500) • Bonus question included</div>
+  </div>
+  <div class="controls">
+    <div class="score" id="score">Score: 0</div>
+    <button class="btn" id="reset">Reset</button>
+    <button class="btn" id="show-remaining">Show Remaining</button>
+    <div class="bonus-badge">Bonus</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="top-row">
+    <div class="small">Teacher host: Click a tile to read the question. Click "Reveal Answer" to show the answer. Use Correct / Incorrect to adjust score.</div>
+  </div>
+
+  <div id="board" class="board" aria-live="polite"></div>
+
+  <div class="panel" id="panel" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div class="small" id="meta">Category • $100</div>
+        <div class="question" id="question">Question text</div>
+      </div>
+      <div style="text-align:right">
+        <div class="small">Current Score</div>
+        <div class="score" id="panel-score">0</div>
+      </div>
+    </div>
+
+    <div id="answer-area" style="margin-top:12px;">
+      <div class="answer hidden" id="answer">Answer text (hidden)</div>
+      <div class="actions" id="actions">
+        <button class="btn" id="reveal">Reveal Answer</button>
+        <button class="btn" id="close">Close</button>
+      </div>
+      <div class="actions" id="score-actions" style="display:none;">
+        <button class="btn correct" id="correct">Correct (+)</button>
+        <button class="btn wrong" id="incorrect">Incorrect (-)</button>
+        <button class="btn" id="back">Back to Board</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bonus-panel" class="panel" style="display:none; background:linear-gradient(90deg,#ffd700,#ffea70); color:#012;">
+    <div class="small">Bonus Question</div>
+    <div class="question" id="bonus-question">Year question</div>
+    <div class="answer hidden" id="bonus-answer">Bonus answer</div>
+    <div class="actions" style="margin-top:12px;">
+      <button class="btn" id="reveal-bonus">Reveal Answer</button>
+      <button class="btn correct" id="bonus-correct">Correct (+500)</button>
+      <button class="btn wrong" id="bonus-incorrect">Incorrect (-500)</button>
+      <button class="btn" id="close-bonus">Close</button>
+    </div>
+  </div>
+
+  <footer>Tip: Use the Reset button to play again. Keyboard shortcuts: Esc - close panel, R - reveal answer, C - correct, I - incorrect.</footer>
+</div>
+
+<script>
+// Game data (kid-friendly, based on provided study guide)
+const data = {
+  categories:[
+    {name:"Foundations", qs:[
+      {value:100, q:"What document came before the U.S. Constitution?", a:"The Articles of Confederation"},
+      {value:200, q:"Why did the Articles of Confederation fail?", a:"They were too weak and gave too much power to the states."},
+      {value:300, q:"Who is known as the 'Father of the Constitution'?", a:"James Madison"},
+      {value:400, q:"What phrase begins the Constitution?", a:"We the People"},
+      {value:500, q:"What is the Great Compromise?", a:"It created two houses of Congress: the House of Representatives and the Senate."}
+    ]},
+    {name:"Branches", qs:[
+      {value:100, q:"Name the three branches of government.", a:"Legislative, Executive, and Judicial"},
+      {value:200, q:"Who leads the Executive Branch?", a:"The President"},
+      {value:300, q:"What does the Legislative Branch do?", a:"Makes the laws."},
+      {value:400, q:"What does the Judicial Branch do?", a:"Interprets the laws and decides if laws are constitutional."},
+      {value:500, q:"What are 'Checks and Balances'?", a:"A system that gives each branch ways to limit the power of the others."}
+    ]},
+    {name:"Bill of Rights", qs:[
+      {value:100, q:"What are the first ten amendments called?", a:"The Bill of Rights."},
+      {value:200, q:"What five freedoms does the First Amendment protect?", a:"Religion, Speech, Press, Assembly, and Petition."},
+      {value:300, q:"What does the Second Amendment protect?", a:"The right to keep and bear arms."},
+      {value:400, q:"What does the Fourth Amendment protect people from?", a:"Unreasonable searches and seizures."},
+      {value:500, q:"Why was the Bill of Rights added to the Constitution?", a:"To clearly list and protect people's freedoms from government power."}
+    ]},
+    {name:"Compromises", qs:[
+      {value:100, q:"What was the 3/5 Compromise about?", a:"It counted enslaved people as three-fifths of a person for representation and taxes."},
+      {value:200, q:"What did the Great Compromise decide about Congress?", a:"It created a two-house legislature: House based on population, Senate with equal representation."},
+      {value:300, q:"Who were the Federalists?", a:"People who supported the new Constitution."},
+      {value:400, q:"Who were the Anti-Federalists?", a:"People who wanted stronger protections for individual rights (led to Bill of Rights)."},
+      {value:500, q:"Why were compromises needed at the Constitutional Convention?", a:"To resolve big disagreements about representation, slavery, and how strong the national government should be."}
+    ]},
+    {name:"Fun Facts", qs:[
+      {value:100, q:"Who was the first U.S. President?", a:"George Washington."},
+      {value:200, q:"Where was the Constitutional Convention held?", a:"Philadelphia."},
+      {value:300, q:"In what year was the Constitution written?", a:"1787."},
+      {value:400, q:"How many amendments are there now (total)?", a:"27."},
+      {value:500, q:"Who wrote most of the Constitution and is called the 'Father of the Constitution'?", a:"James Madison."}
+    ]}
+  ],
+  bonus:{q:"Bonus: What year was the U.S. Constitution written?", a:"1787", value:500}
+};
+
+// Game state
+let score = 0;
+let current = null; // {catIdx, qIdx}
+const boardEl = document.getElementById('board');
+const panel = document.getElementById('panel');
+const questionEl = document.getElementById('question');
+const metaEl = document.getElementById('meta');
+const answerEl = document.getElementById('answer');
+const actions = document.getElementById('actions');
+const scoreActions = document.getElementById('score-actions');
+const revealBtn = document.getElementById('reveal');
+const closeBtn = document.getElementById('close');
+const correctBtn = document.getElementById('correct');
+const incorrectBtn = document.getElementById('incorrect');
+const backBtn = document.getElementById('back');
+const scoreEl = document.getElementById('score');
+const panelScoreEl = document.getElementById('panel-score');
+
+const bonusPanel = document.getElementById('bonus-panel');
+const bonusQuestion = document.getElementById('bonus-question');
+const bonusAnswer = document.getElementById('bonus-answer');
+const revealBonus = document.getElementById('reveal-bonus');
+const bonusCorrect = document.getElementById('bonus-correct');
+const bonusIncorrect = document.getElementById('bonus-incorrect');
+const closeBonus = document.getElementById('close-bonus');
+
+// Initialize board
+function initBoard(){
+  boardEl.innerHTML = '';
+  data.categories.forEach((cat, ci) => {
+    // category header
+    const catDiv = document.createElement('div');
+    catDiv.className = 'category';
+    catDiv.textContent = cat.name;
+    boardEl.appendChild(catDiv);
+  });
+  // tiles per column (values)
+  const values = [100,200,300,400,500];
+  // create tiles row-wise matching each category column
+  for(let r=0;r<5;r++){
+    for(let c=0;c<5;c++){
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.setAttribute('data-cat', c);
+      tile.setAttribute('data-row', r);
+      tile.setAttribute('data-value', values[r]);
+      tile.setAttribute('role','button');
+      tile.tabIndex = 0;
+      tile.innerHTML = '$'+values[r];
+      tile.addEventListener('click', ()=> selectTile(c,r));
+      boardEl.appendChild(tile);
+    }
+  }
+  // Add bonus tile at the end (centered)
+  const bonusDiv = document.createElement('div');
+  bonusDiv.className='tile';
+  bonusDiv.style.gridColumn='3 / span 1';
+  bonusDiv.style.background='linear-gradient(90deg,#ffd700,#ffea70)';
+  bonusDiv.style.color='#012';
+  bonusDiv.textContent='Bonus';
+  bonusDiv.addEventListener('click', openBonus);
+  // Place bonus under the board: append as separate element
+  boardEl.appendChild(document.createElement('div')).style.height='8px'; // spacer
+  boardEl.appendChild(bonusDiv);
+  updateScore();
+}
+
+function selectTile(catIdx, rowIdx){
+  const cat = data.categories[catIdx];
+  const q = cat.qs[rowIdx];
+  // find tile element
+  const tileEls = document.querySelectorAll('.tile');
+  let usedTile = null;
+  tileEls.forEach(t=>{
+    if (Number(t.getAttribute('data-cat'))===catIdx && Number(t.getAttribute('data-row'))===rowIdx){
+      usedTile = t;
+    }
+  });
+  if(!q || (usedTile && usedTile.classList.contains('used'))) return;
+  current = {catIdx, rowIdx};
+  questionEl.textContent = q.q;
+  metaEl.textContent = cat.name + ' • $' + q.value;
+  answerEl.textContent = 'Answer: ' + q.a;
+  answerEl.classList.add('hidden');
+  actions.style.display = 'block';
+  scoreActions.style.display = 'none';
+  panel.style.display = 'block';
+  panel.scrollIntoView({behavior:'smooth'});
+  // play click sound
+  playBeep('click');
+}
+
+function openBonus(){
+  bonusQuestion.textContent = data.bonus.q;
+  bonusAnswer.textContent = 'Answer: ' + data.bonus.a;
+  bonusAnswer.classList.add('hidden');
+  bonusPanel.style.display='block';
+  playBeep('click');
+}
+
+revealBtn.addEventListener('click', ()=>{
+  answerEl.classList.remove('hidden');
+  actions.style.display='none';
+  scoreActions.style.display='flex';
+  // play reveal sound
+  playBeep('reveal');
+});
+closeBtn.addEventListener('click', ()=>{
+  panel.style.display='none';
+  current = null;
+  playBeep();
+});
+backBtn.addEventListener('click', ()=>{
+  panel.style.display='none';
+  current = null;
+  playBeep();
+});
+
+correctBtn.addEventListener('click', ()=>{
+  if(!current) return;
+  const q = data.categories[current.catIdx].qs[current.rowIdx];
+  score += q.value;
+  markUsed(current.catIdx, current.rowIdx);
+  updateScore();
+  panel.style.display='none';
+  current=null;
+  playBeep('correct');
+});
+incorrectBtn.addEventListener('click', ()=>{
+  if(!current) return;
+  const q = data.categories[current.catIdx].qs[current.rowIdx];
+  score -= q.value;
+  markUsed(current.catIdx, current.rowIdx);
+  updateScore();
+  panel.style.display='none';
+  current=null;
+  playBeep('wrong');
+});
+
+// Bonus events
+revealBonus.addEventListener('click', ()=>{ bonusAnswer.classList.remove('hidden'); playBeep('reveal'); });
+bonusCorrect.addEventListener('click', ()=>{ score += data.bonus.value; updateScore(); bonusPanel.style.display='none'; playBeep('correct'); });
+bonusIncorrect.addEventListener('click', ()=>{ score -= data.bonus.value; updateScore(); bonusPanel.style.display='none'; playBeep('wrong'); });
+closeBonus.addEventListener('click', ()=>{ bonusPanel.style.display='none'; playBeep(); });
+
+// Mark tile used visually
+function markUsed(catIdx, rowIdx){
+  const tileEls = document.querySelectorAll('.tile');
+  tileEls.forEach(t=>{
+    if (Number(t.getAttribute('data-cat'))===catIdx && Number(t.getAttribute('data-row'))===rowIdx){
+      t.classList.add('used');
+      t.textContent='—';
+    }
+  });
+}
+
+// Update score UI
+function updateScore(){ document.getElementById('score').textContent = 'Score: ' + score; document.getElementById('panel-score').textContent = score; }
+
+// Reset game
+document.getElementById('reset').addEventListener('click', ()=>{
+  if(!confirm('Reset the game and scores?')) return;
+  score = 0;
+  current = null;
+  // reset tiles
+  const tileEls = document.querySelectorAll('.tile');
+  tileEls.forEach(t=>{ t.classList.remove('used'); const v = t.getAttribute('data-value'); if(v) t.textContent = '$'+v; });
+  panel.style.display='none';
+  bonusPanel.style.display='none';
+  updateScore();
+  playBeep('click');
+});
+
+// Show remaining tiles (brief highlight)
+document.getElementById('show-remaining').addEventListener('click', ()=>{
+  const tileEls = document.querySelectorAll('.tile');
+  tileEls.forEach(t=>{ if(!t.classList.contains('used')){ t.animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:500,iterations:1}); } });
+  playBeep();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape'){ panel.style.display='none'; bonusPanel.style.display='none'; current=null; }
+  if(e.key==='r' || e.key==='R'){ if(panel.style.display==='block') revealBtn.click(); if(bonusPanel.style.display==='block') revealBonus.click(); }
+  if(e.key==='c' || e.key==='C'){ if(document.getElementById('correct')) correctBtn.click(); if(bonusPanel.style.display==='block') bonusCorrect.click(); }
+  if(e.key==='i' || e.key==='I'){ if(document.getElementById('incorrect')) incorrectBtn.click(); if(bonusPanel.style.display==='block') bonusIncorrect.click(); }
+});
+
+// Simple beep sounds using WebAudio
+function playBeep(type='click'){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    if(type==='correct'){ o.frequency.value = 880; }
+    else if(type==='wrong'){ o.frequency.value = 220; }
+    else if(type==='reveal'){ o.frequency.value = 660; }
+    else { o.frequency.value = 440; }
+    o.type='sine'; g.gain.value = 0.02; o.start();
+    setTimeout(()=>{ o.stop(); ctx.close(); }, 120);
+  }catch(e){ /* audio may be blocked */ }
+}
+
+// Load
+initBoard();
+
+</script>
+</body>
+</html>
